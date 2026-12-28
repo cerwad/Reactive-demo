@@ -1,11 +1,15 @@
 package com.example.reactivedemo.book;
 
+import java.time.Duration;
+
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 @Service
 public class BookService {
+
+	private static final long MAX_STREAM_DELAY_MS = 1_000L;
 
 	private final BookRepository bookRepository;
 
@@ -30,24 +34,51 @@ public class BookService {
 	}
 
 	public Flux<Book> search(String title, String author, String genre) {
-		boolean hasTitle = title != null && !title.isBlank();
-		boolean hasAuthor = author != null && !author.isBlank();
-		boolean hasGenre = genre != null && !genre.isBlank();
+		return bookRepository.findMatching(normalize(title), normalize(author), normalize(genre));
+	}
 
-		Flux<Book> base;
-		if (hasTitle) {
-			base = findByTitle(title.trim());
-		} else if (hasAuthor) {
-			base = findByAuthor(author.trim());
-		} else if (hasGenre) {
-			base = findByGenre(genre.trim());
-		} else {
-			return findAll();
+	public Flux<Book> streamBooks(
+			String title,
+			String author,
+			String genre,
+			Integer page,
+			Integer size,
+			Integer offset,
+			Long delayMs) {
+		String normTitle = normalize(title);
+		String normAuthor = normalize(author);
+		String normGenre = normalize(genre);
+
+		int resolvedOffset = 0;
+		if (offset != null && offset > 0) {
+			resolvedOffset = offset;
+		} else if (page != null && page > 0 && size != null && size > 0) {
+			resolvedOffset = page * size;
 		}
 
-		return base
-				.filter(book -> !hasAuthor || (book.author() != null && book.author().equalsIgnoreCase(author.trim())))
-				.filter(book -> !hasGenre || (book.genre() != null && book.genre().equalsIgnoreCase(genre.trim())));
+		Flux<Book> stream;
+		if (size != null && size > 0) {
+			stream = bookRepository.findMatchingPage(normTitle, normAuthor, normGenre, size, resolvedOffset);
+		} else if (resolvedOffset > 0) {
+			stream = bookRepository.findMatchingPage(
+					normTitle, normAuthor, normGenre, Integer.MAX_VALUE, resolvedOffset);
+		} else {
+			stream = bookRepository.findMatching(normTitle, normAuthor, normGenre);
+		}
+
+		long safeDelay = delayMs == null ? 0L : Math.clamp(delayMs, 0L, MAX_STREAM_DELAY_MS);
+		if (safeDelay > 0L) {
+			stream = stream.delayElements(Duration.ofMillis(safeDelay));
+		}
+		return stream;
+	}
+
+	public Mono<Long> countMatching(String title, String author, String genre) {
+		return bookRepository.countMatching(normalize(title), normalize(author), normalize(genre));
+	}
+
+	public Flux<String> findAllGenres() {
+		return bookRepository.findDistinctGenres();
 	}
 
 	public Mono<Book> findById(Long id) {
@@ -68,6 +99,10 @@ public class BookService {
 
 	public Mono<Void> deleteById(Long id) {
 		return bookRepository.deleteById(id);
+	}
+
+	private static String normalize(String value) {
+		return value == null ? "" : value.trim();
 	}
 
 }

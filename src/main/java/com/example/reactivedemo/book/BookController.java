@@ -1,6 +1,10 @@
 package com.example.reactivedemo.book;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,7 +34,13 @@ public class BookController {
 	public Flux<Book> getBooks(
 			@RequestParam(required = false) String genre,
 			@RequestParam(required = false) String title,
-			@RequestParam(required = false) String author) {
+			@RequestParam(required = false) String author,
+			@RequestParam(required = false) Integer page,
+			@RequestParam(required = false) Integer size,
+			@RequestParam(required = false) Integer offset) {
+		if (page != null || size != null || offset != null) {
+			return bookService.streamBooks(title, author, genre, page, size, offset, 0L);
+		}
 		if (StringUtils.hasText(title) || StringUtils.hasText(author)) {
 			return bookService.search(title, author, genre);
 		}
@@ -38,6 +48,38 @@ public class BookController {
 			return bookService.findByGenre(genre);
 		}
 		return bookService.findAll();
+	}
+
+	@GetMapping(
+			value = "/stream",
+			produces = { MediaType.APPLICATION_NDJSON_VALUE, MediaType.TEXT_EVENT_STREAM_VALUE }
+	)
+	public Flux<Book> streamBooks(
+			@RequestParam(required = false) String genre,
+			@RequestParam(required = false) String title,
+			@RequestParam(required = false) String author,
+			@RequestParam(required = false) Integer page,
+			@RequestParam(required = false) Integer size,
+			@RequestParam(required = false) Integer offset,
+			@RequestParam(required = false, defaultValue = "0") Long delayMs,
+			ServerHttpResponse response) {
+		response.getHeaders().setCacheControl("no-cache");
+		response.getHeaders().add("X-Accel-Buffering", "no");
+		return bookService.streamBooks(title, author, genre, page, size, offset, delayMs);
+	}
+
+	@GetMapping("/count")
+	public Mono<BookCountResponse> countBooks(
+			@RequestParam(required = false) String genre,
+			@RequestParam(required = false) String title,
+			@RequestParam(required = false) String author) {
+		return bookService.countMatching(title, author, genre)
+				.map(BookCountResponse::new);
+	}
+
+	@GetMapping("/genres")
+	public Mono<List<String>> getGenres() {
+		return bookService.findAllGenres().collectList();
 	}
 
 	@GetMapping("/{id}")

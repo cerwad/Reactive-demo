@@ -23,31 +23,90 @@ class BookRepositoryTest {
 	@Test
 	void shouldLoadInitialBooksFromInMemoryDatabase() {
 		StepVerifier.create(bookRepository.findAll())
-				.expectNextCount(5)
+				.expectNextCount(205)
 				.verifyComplete();
 	}
 
 	@Test
 	void shouldFindBooksByGenreIgnoreCase() {
-		StepVerifier.create(bookRepository.findByGenreIgnoreCase("science fiction"))
-				.assertNext(book -> {
-					assertThat(book.id()).isNotNull();
-					assertThat(book.title()).isEqualTo("Dune");
-					assertThat(book.author()).isEqualTo("Frank Herbert");
+		StepVerifier.create(bookRepository.findByGenreIgnoreCase("science fiction").collectList())
+				.assertNext(books -> {
+					assertThat(books).hasSize(26);
+					assertThat(books.getFirst().id()).isNotNull();
+					assertThat(books.getFirst().title()).isEqualTo("Dune");
+					assertThat(books.getFirst().author()).isEqualTo("Frank Herbert");
 				})
 				.verifyComplete();
 	}
 
 	@Test
 	void shouldFindBooksByAuthorIgnoreCase() {
-		StepVerifier.create(bookRepository.findByAuthorIgnoreCase("george orwell"))
-				.assertNext(book -> assertThat(book.title()).isEqualTo("1984"))
+		StepVerifier.create(bookRepository.findByAuthorIgnoreCase("george orwell").collectList())
+				.assertNext(books -> assertThat(books)
+						.extracting(Book::title)
+						.containsExactlyInAnyOrder("1984", "Animal Farm"))
+				.verifyComplete();
+	}
+
+	@Test
+	void shouldPaginateAndCountMatchingBooks() {
+		StepVerifier.create(bookRepository.countMatching("", "", ""))
+				.expectNext(205L)
+				.verifyComplete();
+
+		StepVerifier.create(bookRepository.findMatchingPage("", "", "", 20, 0).collectList())
+				.assertNext(firstPage -> {
+					assertThat(firstPage).hasSize(20);
+					assertThat(firstPage.getFirst().id()).isEqualTo(1L);
+					assertThat(firstPage.getFirst().title()).isEqualTo("Dune");
+					assertThat(firstPage.getLast().id()).isEqualTo(20L);
+				})
+				.verifyComplete();
+
+		StepVerifier.create(bookRepository.findMatchingPage("", "", "", 20, 200).collectList())
+				.assertNext(lastPage -> {
+					assertThat(lastPage).hasSize(5);
+					assertThat(lastPage.getFirst().id()).isEqualTo(201L);
+					assertThat(lastPage.getLast().id()).isEqualTo(205L);
+				})
+				.verifyComplete();
+	}
+
+	@Test
+	void shouldFilterAndPaginateByAuthorAndGenre() {
+		StepVerifier.create(bookRepository.countMatching("", "asimov", "Science Fiction"))
+				.expectNext(5L)
+				.verifyComplete();
+
+		StepVerifier.create(bookRepository.findMatchingPage("", "asimov", "Science Fiction", 3, 0).collectList())
+				.assertNext(books -> {
+					assertThat(books).hasSize(3);
+					assertThat(books).allSatisfy(book -> {
+						assertThat(book.author()).isEqualTo("Isaac Asimov");
+						assertThat(book.genre()).isEqualTo("Science Fiction");
+					});
+				})
+				.verifyComplete();
+	}
+
+	@Test
+	void shouldReturnSortedDistinctGenres() {
+		StepVerifier.create(bookRepository.findDistinctGenres().collectList())
+				.assertNext(genres -> {
+					assertThat(genres).hasSize(12);
+					assertThat(genres).isSorted();
+					assertThat(genres).contains("Science Fiction", "Fantasy", "Software Engineering");
+				})
 				.verifyComplete();
 	}
 
 	@Test
 	void shouldSaveAndAssignGeneratedId() {
-		Book newBook = new Book("Foundation", "Isaac Asimov", "Science Fiction", LocalDate.of(1951, 5, 1));
+		Book newBook = new Book(
+				"The Gods Themselves",
+				"Isaac Asimov",
+				"Science Fiction",
+				LocalDate.of(1972, 5, 1));
 
 		Flux<Book> saveAndVerify = transactionalOperator.execute(status -> {
 			status.setRollbackOnly();
@@ -58,9 +117,9 @@ class BookRepositoryTest {
 		StepVerifier.create(saveAndVerify)
 				.assertNext(saved -> {
 					assertThat(saved.id()).isNotNull();
-					assertThat(saved.title()).isEqualTo("Foundation");
+					assertThat(saved.title()).isEqualTo("The Gods Themselves");
 					assertThat(saved.author()).isEqualTo("Isaac Asimov");
-					assertThat(saved.publishedDate()).isEqualTo(LocalDate.of(1951, 5, 1));
+					assertThat(saved.publishedDate()).isEqualTo(LocalDate.of(1972, 5, 1));
 				})
 				.verifyComplete();
 	}
@@ -76,7 +135,7 @@ class BookRepositoryTest {
 		});
 
 		StepVerifier.create(deleteAndCount)
-				.expectNext(4L)
+				.expectNext(204L)
 				.verifyComplete();
 	}
 
