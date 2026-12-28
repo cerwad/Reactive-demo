@@ -9,7 +9,8 @@ A full-stack demo application showcasing **reactive, non-blocking web programmin
 This project demonstrates how to build and test an end-to-end reactive REST & streaming service in Java:
 
 * **Reactive Backend (`src/`)** — Built with **Spring Boot 4 (WebFlux)**, **Project Reactor** (`Mono` / `Flux`), **Spring Data R2DBC**, and an in-memory **H2** database running on **Java 25**. On startup, the database schema (`schema.sql`) and a catalog of **205 real books** across 12 genres (`data.sql`) are initialized automatically without blocking threads.
-* **React Web App (`frontend/`)** — A single-page UI built with **React 19** and **Vite** that consumes `/books/stream` incrementally via the Fetch `ReadableStream` API (`application/x-ndjson`), rendering rows live as they emit from R2DBC while supporting stream pacing, mid-stream cancellation/resume, streamed pages, and progressive batch appending.
+* **Vanilla React Web App (`frontend/`, port `5173`)** — Zero-library React 19 + Vite UI that consumes `/books/stream` manually via the low-level Fetch `ReadableStream` API (`TextDecoder`, line buffering, `AbortController`, and request-ID concurrency refs).
+* **Library-Powered Reactive Web App (`frontend-reactive/`, port `5174`)** — The exact same React 19 + Vite UI built declaratively with **`rxjs`** (`Observable`, `switchMap`, `bufferTime`, `takeWhile`), **`@tanstack/react-query`** (`useQuery`, `useMutation`, cache invalidation), **`ndjson-readablestream`**, and **`ky`**, eliminating manual stream parsing and concurrency boilerplate.
 
 ---
 
@@ -62,13 +63,18 @@ curl -N -H "Accept: application/x-ndjson" "http://localhost:8080/books/stream?si
 
 ### 1. Launch Both Backend and Frontend at Once (Recommended)
 
-Use the `runAll` Gradle task to build and start the Spring Boot backend first, wait until `http://localhost:8080/books` is ready, and then automatically start the React Vite dev server:
+Use `runAll` (vanilla Fetch/ReadableStream frontend on port `5173`) or `runAllReactive` (RxJS + TanStack Query frontend on port `5174`) to build and start the Spring Boot backend first, wait until `http://localhost:8080/books` is ready, and then automatically start the chosen React Vite dev server:
 
 ```bash
+# Vanilla React frontend (http://localhost:5173)
 ./gradlew runAll
+
+# Library-powered RxJS + TanStack Query React frontend (http://localhost:5174)
+./gradlew runAllReactive
 ```
 
-* **Frontend UI:** http://localhost:5173
+* **Vanilla Frontend UI (`frontend/`):** http://localhost:5173
+* **Library-Powered Frontend UI (`frontend-reactive/`):** http://localhost:5174
 * **Backend API:** http://localhost:8080/books
 
 Logs from both servers stream into the same terminal prefixed with `[backend]` and `[frontend]`. Press `Ctrl+C` to stop both servers cleanly.
@@ -87,19 +93,20 @@ You can test it directly at http://localhost:8080/books or stream SSE events in 
 
 ---
 
-### 3. Launch Only the Frontend
+### 3. Launch Only a Frontend (or Both Side-by-Side)
 
-If the backend is already running (for example from your IDE or `./gradlew bootRun`), you can start the React dev server on port `5173` either via Gradle:
+If the backend is already running (for example from your IDE or `./gradlew bootRun`), you can start either (or both!) React dev servers via Gradle:
 
 ```bash
-./gradlew frontendRun
+./gradlew frontendRun          # Vanilla frontend on http://localhost:5173
+./gradlew frontendReactiveRun  # RxJS + React Query frontend on http://localhost:5174
 ```
 
 Or directly with `npm`:
 
 ```bash
-npm --prefix frontend install
-npm --prefix frontend run dev
+npm --prefix frontend install && npm --prefix frontend run dev
+npm --prefix frontend-reactive install && npm --prefix frontend-reactive run dev
 ```
 
 Vite automatically proxies `/books` (including `/books/stream`, `/books/count`, and `/books/genres`) from `http://localhost:5173` to `http://localhost:8080`, avoiding CORS issues during local development.
@@ -114,8 +121,9 @@ Run the reactive backend unit and R2DBC repository tests:
 ./gradlew test
 ```
 
-Build the production frontend bundle into `frontend/dist/`:
+Build the production frontend bundles:
 
 ```bash
 npm --prefix frontend run build
+npm --prefix frontend-reactive run build
 ```
