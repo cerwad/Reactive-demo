@@ -80,4 +80,19 @@ class BookControllerTest {
 				.isEqualTo(saved);
 	}
 
+	@Test
+	void shouldSearchBooksByTitleAndGenre() {
+		Book dune = new Book(1L, "Dune", "Frank Herbert", "Science Fiction", LocalDate.of(1965, 8, 1));
+		when(bookService.search("Dune", null, "Science Fiction")).thenReturn(Flux.just(dune));
+
+		webTestClient.get()
+				.uri("/books?title=Dune&genre=Science Fiction")
+				.accept(MediaType.APPLICATION_JSON)
+				.exchange()
+				.expectStatus().isOk()
+				.expectBodyList(Book.class)
+				.hasSize(1)
+				.contains(dune);
+	}
+
 }

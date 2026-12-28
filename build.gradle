@@ -34,3 +34,129 @@ dependencies {
 tasks.named('test') {
 	useJUnitPlatform()
 }
+
+def isWindows = System.getProperty('os.name').toLowerCase().contains('win')
+def npmCommand = isWindows ? ['cmd', '/c', 'npm'] : ['npm']
+def frontendDir = layout.projectDirectory.dir('frontend')
+
+tasks.register('frontendInstall', Exec) {
+	group = 'application'
+	description = 'Installs npm dependencies in frontend/ if node_modules is missing.'
+	workingDir = frontendDir.asFile
+	commandLine = npmCommand + ['install']
+	onlyIf { !frontendDir.dir('node_modules').asFile.exists() }
+}
+
+tasks.register('frontendRun', Exec) {
+	group = 'application'
+	description = 'Starts the React Vite development server on http://localhost:5173.'
+	dependsOn tasks.named('frontendInstall')
+	workingDir = frontendDir.asFile
+	commandLine = npmCommand + ['run', 'dev']
+}
+
+tasks.register('runAll') {
+	group = 'application'
+	description = 'Starts the Spring Boot backend, waits until it is ready, then launches the React frontend.'
+	dependsOn tasks.named('bootJar'), tasks.named('frontendInstall')
+
+	def javaLauncher = javaToolchains.launcherFor(java.toolchain)
+	def bootJarFile = tasks.named('bootJar').flatMap { it.archiveFile }
+	def frontendWorkingDir = frontendDir.asFile
+	def npmCmd = npmCommand
+
+	doLast {
+		def javaPath = javaLauncher.get().executablePath.asFile.absolutePath
+		def jarPath = bootJarFile.get().asFile.absolutePath
+
+		def streamOutput = { Process proc, String tag ->
+			Thread.startDaemon("${tag}-logger") {
+				proc.inputStream.eachLine('UTF-8') { line ->
+					println "[${tag}] ${line}"
+				}
+			}
+		}
+
+		def stopTree = { Process proc ->
+			if (proc == null) return
+			try {
+				proc.toHandle().descendants().forEach { ph -> ph.destroy() }
+				proc.destroy()
+				if (!proc.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
+					proc.toHandle().descendants().forEach { ph -> ph.destroyForcibly() }
+					proc.destroyForcibly()
+				}
+			} catch (Exception ignored) {
+			}
+		}
+
+		Process backend = null
+		Process frontend = null
+
+		def shutdownHook = new Thread({
+			stopTree(frontend)
+			stopTree(backend)
+		})
+		Runtime.getRuntime().addShutdownHook(shutdownHook)
+
+		try {
+			println '----> Starting Spring Boot backend on http://localhost:8080 ...'
+			backend = new ProcessBuilder(javaPath, '-jar', jarPath)
+					.directory(frontendWorkingDir.parentFile)
+					.redirectErrorStream(true)
+					.start()
+			streamOutput(backend, 'backend')
+
+			def readyUrl = java.net.URI.create('http://localhost:8080/books').toURL()
+			boolean backendReady = false
+			long deadline = System.currentTimeMillis() + 60_000L
+
+			while (System.currentTimeMillis() < deadline) {
+				if (!backend.alive) {
+					throw new GradleException("Backend process exited prematurely with code ${backend.exitValue()}.")
+				}
+				try {
+					def conn = (java.net.HttpURLConnection) readyUrl.openConnection()
+					conn.connectTimeout = 1000
+					conn.readTimeout = 1000
+					conn.requestMethod = 'GET'
+					if (conn.responseCode == 200) {
+						backendReady = true
+						conn.disconnect()
+						break
+					}
+					conn.disconnect()
+				} catch (IOException ignored) {
+				}
+				Thread.sleep(300)
+			}
+
+			if (!backendReady) {
+				throw new GradleException('Timed out waiting for backend to become ready at http://localhost:8080/books.')
+			}
+
+			println '----> Backend is ready! Starting React frontend on http://localhost:5173 ...'
+			def frontendCmd = []
+			frontendCmd.addAll(npmCmd)
+			frontendCmd.addAll(['run', 'dev', '--', '--clearScreen', 'false'])
+
+			frontend = new ProcessBuilder(frontendCmd)
+					.directory(frontendWorkingDir)
+					.redirectErrorStream(true)
+					.start()
+			streamOutput(frontend, 'frontend')
+
+			while (backend.alive && frontend.alive) {
+				Thread.sleep(250)
+			}
+		} finally {
+			println '----> Stopping frontend and backend servers ...'
+			stopTree(frontend)
+			stopTree(backend)
+			try {
+				Runtime.getRuntime().removeShutdownHook(shutdownHook)
+			} catch (IllegalStateException ignored) {
+			}
+		}
+	}
+}

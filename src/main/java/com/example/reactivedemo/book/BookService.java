@@ -21,6 +21,35 @@ public class BookService {
 		return bookRepository.findByGenreIgnoreCase(genre);
 	}
 
+	public Flux<Book> findByAuthor(String author) {
+		return bookRepository.findByAuthorIgnoreCase(author);
+	}
+
+	public Flux<Book> findByTitle(String title) {
+		return bookRepository.findByTitleContainingIgnoreCase(title);
+	}
+
+	public Flux<Book> search(String title, String author, String genre) {
+		boolean hasTitle = title != null && !title.isBlank();
+		boolean hasAuthor = author != null && !author.isBlank();
+		boolean hasGenre = genre != null && !genre.isBlank();
+
+		Flux<Book> base;
+		if (hasTitle) {
+			base = findByTitle(title.trim());
+		} else if (hasAuthor) {
+			base = findByAuthor(author.trim());
+		} else if (hasGenre) {
+			base = findByGenre(genre.trim());
+		} else {
+			return findAll();
+		}
+
+		return base
+				.filter(book -> !hasAuthor || (book.author() != null && book.author().equalsIgnoreCase(author.trim())))
+				.filter(book -> !hasGenre || (book.genre() != null && book.genre().equalsIgnoreCase(genre.trim())));
+	}
+
 	public Mono<Book> findById(Long id) {
 		return bookRepository.findById(id);
 	}

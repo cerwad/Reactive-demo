@@ -27,7 +27,13 @@ public class BookController {
 	}
 
 	@GetMapping
-	public Flux<Book> getBooks(@RequestParam(required = false) String genre) {
+	public Flux<Book> getBooks(
+			@RequestParam(required = false) String genre,
+			@RequestParam(required = false) String title,
+			@RequestParam(required = false) String author) {
+		if (StringUtils.hasText(title) || StringUtils.hasText(author)) {
+			return bookService.search(title, author, genre);
+		}
 		if (StringUtils.hasText(genre)) {
 			return bookService.findByGenre(genre);
 		}
