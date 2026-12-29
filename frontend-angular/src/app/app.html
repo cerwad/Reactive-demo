@@ -1,0 +1,82 @@
+<div class="page">
+  <header class="header">
+    <div>
+      <h1>Reactive Books Manager</h1>
+      <p class="subtitle">
+        Reactive NDJSON streaming &amp; pagination powered by
+        <strong>Angular</strong> + <strong>RxJS</strong> +
+        <strong>Signals</strong> (<code>/books/stream</code>)
+      </p>
+    </div>
+    <div class="request-pill" title="Last API call sent to backend">
+      <span class="pill-label">Last call:</span>
+      <code>{{ lastRequest() }}</code>
+    </div>
+  </header>
+
+  @if (errorBanner()) {
+    <div class="banner banner-error">{{ errorBanner() }}</div>
+  }
+  @if (statusMessage()) {
+    <div class="banner banner-success">{{ statusMessage() }}</div>
+  }
+
+  <div class="layout">
+    <section class="card main-panel">
+      <app-search-toolbar
+        [searchMode]="searchMode()"
+        [searchQuery]="searchQuery()"
+        [genreFilter]="genreFilter()"
+        [knownGenres]="knownGenres()"
+        [pageSize]="pageSize()"
+        [delayMs]="delayMs()"
+        [isSingleIdView]="isSingleIdView()"
+        [streaming]="streaming()"
+        [streamCancelled]="stream.streamCancelled()"
+        [remainingBooks]="remainingBooks()"
+        [streamStats]="streamStats()"
+        [booksCount]="books().length"
+        [totalCount]="totalCount()"
+        [rangeLabel]="rangeLabel()"
+        [progressPercent]="progressPercent()"
+        (searchModeChange)="searchMode.set($event)"
+        (searchQueryChange)="searchQuery.set($event)"
+        (genreChange)="handleGenreChange($event)"
+        (searchSubmit)="handleSearchSubmit()"
+        (resetSearch)="handleResetSearch()"
+        (pageSizeChange)="handlePageSizeChange($event)"
+        (delayChange)="handleDelayChange($event)"
+        (stopStream)="stream.stopStream()"
+        (resumeOrStreamMore)="handleResumeOrStreamMore()"
+        (restream)="handleRestream()"
+      />
+
+      <app-books-table
+        [books]="books()"
+        [totalCount]="totalCount()"
+        [isSingleIdView]="isSingleIdView()"
+        [pageSize]="pageSize()"
+        [currentPage]="currentPage()"
+        [totalPages]="totalPages()"
+        [streaming]="streaming()"
+        [editingId]="editingId()"
+        [rangeLabel]="rangeLabel()"
+        [remainingBooks]="remainingBooks()"
+        (startEdit)="startEdit($event)"
+        (deleteBook)="handleDelete($event)"
+        (pageChange)="handlePageChange($event)"
+        (streamMore)="handleResumeOrStreamMore()"
+      />
+    </section>
+
+    <app-book-form
+      [editingId]="editingId()"
+      [formData]="formData()"
+      [knownGenres]="knownGenres()"
+      [saving]="saving()"
+      (formChange)="formData.set($event)"
+      (submitForm)="handleFormSubmit()"
+      (startCreate)="startCreate()"
+    />
+  </div>
+</div>

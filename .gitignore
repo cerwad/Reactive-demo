@@ -43,3 +43,6 @@ frontend/.vite/
 frontend-reactive/node_modules/
 frontend-reactive/dist/
 frontend-reactive/.vite/
+frontend-angular/node_modules/
+frontend-angular/dist/
+frontend-angular/.angular/

@@ -39,8 +39,9 @@ def isWindows = System.getProperty('os.name').toLowerCase().contains('win')
 def npmCommand = isWindows ? ['cmd', '/c', 'npm'] : ['npm']
 def frontendDir = layout.projectDirectory.dir('frontend')
 def frontendReactiveDir = layout.projectDirectory.dir('frontend-reactive')
+def frontendAngularDir = layout.projectDirectory.dir('frontend-angular')
 
-def registerFrontendTasks = { String suffix, String dirName, int port, Directory dir ->
+def registerFrontendTasks = { String suffix, String dirName, int port, Directory dir, String frameworkLabel = 'React Vite', List<String> extraDevArgs = ['--', '--clearScreen', 'false'] ->
 	def installTaskName = "frontend${suffix}Install"
 	def runTaskName = "frontend${suffix}Run"
 	def runAllTaskName = "runAll${suffix}"
@@ -55,7 +56,7 @@ def registerFrontendTasks = { String suffix, String dirName, int port, Directory
 
 	tasks.register(runTaskName, Exec) {
 		group = 'application'
-		description = "Starts the React Vite development server (${dirName}) on http://localhost:${port}."
+		description = "Starts the ${frameworkLabel} development server (${dirName}) on http://localhost:${port}."
 		dependsOn tasks.named(installTaskName)
 		workingDir = dir.asFile
 		commandLine = npmCommand + ['run', 'dev']
@@ -141,10 +142,11 @@ def registerFrontendTasks = { String suffix, String dirName, int port, Directory
 					throw new GradleException('Timed out waiting for backend to become ready at http://localhost:8080/books.')
 				}
 
-				println "----> Backend is ready! Starting React frontend (${dirName}) on http://localhost:${port} ..."
+				println "----> Backend is ready! Starting ${frameworkLabel} frontend (${dirName}) on http://localhost:${port} ..."
 				def frontendCmd = []
 				frontendCmd.addAll(npmCmd)
-				frontendCmd.addAll(['run', 'dev', '--', '--clearScreen', 'false'])
+				frontendCmd.addAll(['run', 'dev'])
+				frontendCmd.addAll(extraDevArgs)
 
 				frontend = new ProcessBuilder(frontendCmd)
 						.directory(frontendWorkingDir)
@@ -170,3 +172,4 @@ def registerFrontendTasks = { String suffix, String dirName, int port, Directory
 
 registerFrontendTasks('', 'frontend', 5173, frontendDir)
 registerFrontendTasks('Reactive', 'frontend-reactive', 5174, frontendReactiveDir)
+registerFrontendTasks('Angular', 'frontend-angular', 4200, frontendAngularDir, 'Angular', [])

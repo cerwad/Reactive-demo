@@ -1,0 +1,148 @@
+<form class="search-bar" ngNativeValidate (ngSubmit)="searchSubmit.emit()">
+  <div class="search-group">
+    <select
+      aria-label="Search field"
+      name="searchMode"
+      [ngModel]="searchMode()"
+      (ngModelChange)="searchModeChange.emit($event)"
+    >
+      <option value="title">Title contains</option>
+      <option value="author">Author contains</option>
+      <option value="id">Book ID</option>
+    </select>
+    <input
+      name="searchQuery"
+      [type]="searchMode() === 'id' ? 'number' : 'text'"
+      [attr.min]="searchMode() === 'id' ? '1' : null"
+      [placeholder]="searchPlaceholder()"
+      [ngModel]="searchQuery()"
+      (ngModelChange)="onQueryInput($event)"
+    />
+  </div>
+
+  <div class="filter-group">
+    <select
+      aria-label="Filter by genre"
+      name="genreFilter"
+      [disabled]="searchMode() === 'id'"
+      [ngModel]="genreFilter()"
+      (ngModelChange)="genreChange.emit($event)"
+    >
+      <option [ngValue]="''">All genres</option>
+      @for (g of knownGenres(); track g) {
+        <option [ngValue]="g">{{ g }}</option>
+      }
+    </select>
+
+    <button type="submit" class="btn btn-primary">
+      Stream Search
+    </button>
+    <button
+      type="button"
+      class="btn btn-secondary"
+      (click)="resetSearch.emit()"
+    >
+      Reset
+    </button>
+  </div>
+</form>
+
+<div class="stream-toolbar">
+  <div class="stream-controls">
+    <label class="inline-control">
+      <span>Batch / Page:</span>
+      <select
+        aria-label="Stream batch size"
+        name="pageSize"
+        [disabled]="isSingleIdView()"
+        [ngModel]="pageSize()"
+        (ngModelChange)="pageSizeChange.emit(+$event)"
+      >
+        @for (opt of pageSizeOptions; track opt.value) {
+          <option [ngValue]="opt.value">{{ opt.label }}</option>
+        }
+      </select>
+    </label>
+
+    <label class="inline-control">
+      <span>Stream pacing:</span>
+      <select
+        aria-label="Reactive stream delay per book"
+        name="delayMs"
+        [disabled]="isSingleIdView()"
+        [ngModel]="delayMs()"
+        (ngModelChange)="delayChange.emit(+$event)"
+      >
+        @for (opt of delayOptions; track opt.value) {
+          <option [ngValue]="opt.value">{{ opt.label }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  <div class="stream-actions">
+    @if (streaming() && !isSingleIdView()) {
+      <button
+        type="button"
+        class="btn btn-small btn-danger"
+        (click)="stopStream.emit()"
+      >
+        Stop Stream
+      </button>
+    } @else if (!streaming()) {
+      @if (streamCancelled() && remainingBooks() > 0) {
+        <button
+          type="button"
+          class="btn btn-small btn-primary"
+          (click)="resumeOrStreamMore.emit()"
+        >
+          Resume Stream (+{{ resumeBatchCount() }})
+        </button>
+      }
+      <button
+        type="button"
+        class="btn btn-small btn-ghost"
+        (click)="restream.emit()"
+      >
+        Re-stream
+      </button>
+    }
+  </div>
+</div>
+
+<div class="stream-status-bar">
+  <div class="stream-status-text">
+    <span [class]="dotClass()"></span>
+    @if (streaming()) {
+      <span>
+        <strong>Streaming live via NDJSON...</strong> {{ streamStats().received }}{{
+          streamStats().expected != null ? ' / ' + streamStats().expected : ''
+        }}
+        books received ({{ streamStats().elapsedMs }} ms)
+      </span>
+    } @else if (streamCancelled()) {
+      <span>
+        <strong>Stream cancelled</strong> after {{ booksCount() }} books ({{
+          streamStats().elapsedMs
+        }}
+        ms) — reactive Flux subscription aborted
+      </span>
+    } @else {
+      <span>
+        Streamed <strong>{{ streamStats().received }}</strong>
+        {{ streamStats().received === 1 ? 'book' : 'books' }} in
+        <strong>{{ streamStats().elapsedMs }} ms</strong>
+        @if (totalCount() != null && !isSingleIdView()) {
+          • Showing <strong>{{ rangeLabel() }}</strong> of
+          <strong>{{ totalCount() }}</strong> matching
+        }
+      </span>
+    }
+  </div>
+  <div class="progress-track" aria-hidden="true">
+    <div
+      [class]="fillClass()"
+      [style.width.%]="progressPercent()"
+    ></div>
+  </div>
+</div>

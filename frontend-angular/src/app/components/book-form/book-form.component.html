@@ -1,0 +1,95 @@
+<aside class="card form-panel">
+  <div class="form-header">
+    <h2>{{ editingId() != null ? 'Edit Book #' + editingId() : 'Add New Book' }}</h2>
+    @if (editingId() != null) {
+      <button
+        type="button"
+        class="btn btn-small btn-ghost"
+        (click)="startCreate.emit()"
+      >
+        + New instead
+      </button>
+    }
+  </div>
+
+  <form class="book-form" ngNativeValidate (ngSubmit)="submitForm.emit()">
+    <label>
+      <span>Title</span>
+      <input
+        type="text"
+        name="title"
+        required
+        placeholder="e.g. Foundation"
+        [ngModel]="formData().title"
+        (ngModelChange)="updateField('title', $event)"
+      />
+    </label>
+
+    <label>
+      <span>Author</span>
+      <input
+        type="text"
+        name="author"
+        required
+        placeholder="e.g. Isaac Asimov"
+        [ngModel]="formData().author"
+        (ngModelChange)="updateField('author', $event)"
+      />
+    </label>
+
+    <label>
+      <span>Genre</span>
+      <input
+        type="text"
+        name="genre"
+        required
+        list="genre-suggestions"
+        placeholder="e.g. Science Fiction"
+        [ngModel]="formData().genre"
+        (ngModelChange)="updateField('genre', $event)"
+      />
+      <datalist id="genre-suggestions">
+        @for (g of knownGenres(); track g) {
+          <option [value]="g"></option>
+        }
+      </datalist>
+    </label>
+
+    <label>
+      <span>Published Date</span>
+      <input
+        type="date"
+        name="publishedDate"
+        required
+        [ngModel]="formData().publishedDate"
+        (ngModelChange)="updateField('publishedDate', $event)"
+      />
+    </label>
+
+    <div class="form-actions">
+      <button
+        type="submit"
+        class="btn btn-primary btn-block"
+        [disabled]="saving()"
+      >
+        {{
+          saving()
+            ? 'Saving...'
+            : editingId() != null
+              ? 'Save Changes'
+              : 'Create Book'
+        }}
+      </button>
+      @if (editingId() != null) {
+        <button
+          type="button"
+          class="btn btn-secondary btn-block"
+          [disabled]="saving()"
+          (click)="startCreate.emit()"
+        >
+          Cancel
+        </button>
+      }
+    </div>
+  </form>
+</aside>

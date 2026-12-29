@@ -1,0 +1,141 @@
+<div class="list-header">
+  <h2>
+    Books
+    <span
+      class="count-badge"
+      title="Currently loaded rows / Total matching in DB"
+    >
+      {{
+        totalCount() != null && !isSingleIdView()
+          ? books().length + ' / ' + totalCount()
+          : books().length
+      }}
+    </span>
+  </h2>
+  @if (!isSingleIdView() && pageSize() > 0 && totalCount() != null && totalCount()! > 0) {
+    <span class="page-indicator">
+      Page {{ currentPage() + 1 }} of {{ totalPages() }}
+    </span>
+  }
+</div>
+
+@if (books().length === 0 && streaming()) {
+  <div class="empty-state">
+    Opening reactive NDJSON stream from Spring WebFlux + R2DBC...
+  </div>
+} @else if (books().length === 0) {
+  <div class="empty-state">
+    No books match your query. Try resetting filters or adding a new book.
+  </div>
+} @else {
+  <div class="table-wrapper">
+    <table class="books-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Title</th>
+          <th>Author</th>
+          <th>Genre</th>
+          <th>Published</th>
+          <th class="actions-col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (book of books(); track book.id) {
+          <tr
+            class="book-row"
+            [class.row-editing]="editingId() === book.id"
+          >
+            <td class="id-cell">#{{ book.id }}</td>
+            <td class="title-cell">{{ book.title }}</td>
+            <td>{{ book.author }}</td>
+            <td>
+              <span class="genre-tag">{{ book.genre }}</span>
+            </td>
+            <td class="date-cell">{{ book.publishedDate }}</td>
+            <td class="actions-col">
+              <button
+                type="button"
+                class="btn btn-small btn-secondary"
+                (click)="startEdit.emit(book)"
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                class="btn btn-small btn-danger"
+                (click)="deleteBook.emit(book)"
+              >
+                Delete
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+@if (!isSingleIdView() && totalCount() != null && totalCount()! > 0) {
+  <div class="pagination-bar">
+    <div class="pagination-summary">
+      Showing <strong>{{ rangeLabel() }}</strong> of
+      <strong>{{ totalCount() }}</strong> books
+    </div>
+
+    <div class="pagination-controls">
+      @if (pageSize() > 0 && totalPages() > 1) {
+        <div
+          class="page-buttons"
+          role="navigation"
+          aria-label="Streamed pages"
+        >
+          <button
+            type="button"
+            class="btn btn-small btn-secondary"
+            [disabled]="currentPage() === 0"
+            (click)="pageChange.emit(currentPage() - 1)"
+          >
+            ← Prev
+          </button>
+
+          @for (item of pageItems(); track item) {
+            @if (isEllipsis(item)) {
+              <span class="page-ellipsis">…</span>
+            } @else {
+              <button
+                type="button"
+                class="btn btn-small"
+                [class.btn-primary]="item === currentPage()"
+                [class.btn-secondary]="item !== currentPage()"
+                (click)="pageChange.emit(item)"
+              >
+                {{ item + 1 }}
+              </button>
+            }
+          }
+
+          <button
+            type="button"
+            class="btn btn-small btn-secondary"
+            [disabled]="currentPage() >= totalPages() - 1"
+            (click)="pageChange.emit(currentPage() + 1)"
+          >
+            Next →
+          </button>
+        </div>
+      }
+
+      @if (!streaming() && remainingBooks() > 0) {
+        <button
+          type="button"
+          class="btn btn-small btn-ghost stream-more-btn"
+          title="Stream and append the next batch of books onto the current table"
+          (click)="streamMore.emit()"
+        >
+          + Stream Next {{ nextBatchCount() }}
+        </button>
+      }
+    </div>
+  </div>
+}

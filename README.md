@@ -1,6 +1,6 @@
 # Reactive Demo — Books Manager
 
-A full-stack demo application showcasing **reactive, non-blocking web programming** with **Spring Boot WebFlux** and **Spring Data R2DBC**, paired with a **React + Vite** web interface to interactively explore live **NDJSON streaming** and reactive pagination across a 205-book catalog.
+A full-stack demo application showcasing **reactive, non-blocking web programming** with **Spring Boot WebFlux** and **Spring Data R2DBC**, paired with three interchangeable web interfaces (**Vanilla React + Vite**, **RxJS + TanStack Query React**, and **Angular + RxJS + Signals**) to interactively explore live **NDJSON streaming** and reactive pagination across a 205-book catalog.
 
 ---
 
@@ -11,6 +11,7 @@ This project demonstrates how to build and test an end-to-end reactive REST & st
 * **Reactive Backend (`src/`)** — Built with **Spring Boot 4 (WebFlux)**, **Project Reactor** (`Mono` / `Flux`), **Spring Data R2DBC**, and an in-memory **H2** database running on **Java 25**. On startup, the database schema (`schema.sql`) and a catalog of **205 real books** across 12 genres (`data.sql`) are initialized automatically without blocking threads.
 * **Vanilla React Web App (`frontend/`, port `5173`)** — Zero-library React 19 + Vite UI that consumes `/books/stream` manually via the low-level Fetch `ReadableStream` API (`TextDecoder`, line buffering, `AbortController`, and request-ID concurrency refs).
 * **Library-Powered Reactive Web App (`frontend-reactive/`, port `5174`)** — The exact same React 19 + Vite UI built declaratively with **`rxjs`** (`Observable`, `switchMap`, `bufferTime`, `takeWhile`), **`@tanstack/react-query`** (`useQuery`, `useMutation`, cache invalidation), **`ndjson-readablestream`**, and **`ky`**, eliminating manual stream parsing and concurrency boilerplate.
+* **Angular Web App (`frontend-angular/`, port `4200`)** — The exact same UI built natively with **Angular**, **RxJS** (`Observable`, `Subject`, `switchMap`, `bufferTime`, `takeWhile`), **Angular Signals** (`signal`, `computed`, `effect`, `toObservable`), and **`HttpClient`** (`withFetch`), consuming `/books/stream` via `ReadableStream` + `AbortController`.
 
 ---
 
@@ -63,7 +64,7 @@ curl -N -H "Accept: application/x-ndjson" "http://localhost:8080/books/stream?si
 
 ### 1. Launch Both Backend and Frontend at Once (Recommended)
 
-Use `runAll` (vanilla Fetch/ReadableStream frontend on port `5173`) or `runAllReactive` (RxJS + TanStack Query frontend on port `5174`) to build and start the Spring Boot backend first, wait until `http://localhost:8080/books` is ready, and then automatically start the chosen React Vite dev server:
+Use `runAll` (vanilla Fetch/ReadableStream React frontend on port `5173`), `runAllReactive` (RxJS + TanStack Query React frontend on port `5174`), or `runAllAngular` (Angular + RxJS + Signals frontend on port `4200`) to build and start the Spring Boot backend first, wait until `http://localhost:8080/books` is ready, and then automatically start the chosen frontend dev server:
 
 ```bash
 # Vanilla React frontend (http://localhost:5173)
@@ -71,10 +72,14 @@ Use `runAll` (vanilla Fetch/ReadableStream frontend on port `5173`) or `runAllRe
 
 # Library-powered RxJS + TanStack Query React frontend (http://localhost:5174)
 ./gradlew runAllReactive
+
+# Angular + RxJS + Signals frontend (http://localhost:4200)
+./gradlew runAllAngular
 ```
 
-* **Vanilla Frontend UI (`frontend/`):** http://localhost:5173
-* **Library-Powered Frontend UI (`frontend-reactive/`):** http://localhost:5174
+* **Vanilla React Frontend UI (`frontend/`):** http://localhost:5173
+* **Library-Powered React Frontend UI (`frontend-reactive/`):** http://localhost:5174
+* **Angular Frontend UI (`frontend-angular/`):** http://localhost:4200
 * **Backend API:** http://localhost:8080/books
 
 Logs from both servers stream into the same terminal prefixed with `[backend]` and `[frontend]`. Press `Ctrl+C` to stop both servers cleanly.
@@ -93,13 +98,14 @@ You can test it directly at http://localhost:8080/books or stream SSE events in 
 
 ---
 
-### 3. Launch Only a Frontend (or Both Side-by-Side)
+### 3. Launch Only a Frontend (or All Three Side-by-Side)
 
-If the backend is already running (for example from your IDE or `./gradlew bootRun`), you can start either (or both!) React dev servers via Gradle:
+If the backend is already running (for example from your IDE or `./gradlew bootRun`), you can start any (or all!) frontend dev servers via Gradle:
 
 ```bash
-./gradlew frontendRun          # Vanilla frontend on http://localhost:5173
+./gradlew frontendRun          # Vanilla React frontend on http://localhost:5173
 ./gradlew frontendReactiveRun  # RxJS + React Query frontend on http://localhost:5174
+./gradlew frontendAngularRun   # Angular + RxJS + Signals frontend on http://localhost:4200
 ```
 
 Or directly with `npm`:
@@ -107,9 +113,10 @@ Or directly with `npm`:
 ```bash
 npm --prefix frontend install && npm --prefix frontend run dev
 npm --prefix frontend-reactive install && npm --prefix frontend-reactive run dev
+npm --prefix frontend-angular install && npm --prefix frontend-angular run dev
 ```
 
-Vite automatically proxies `/books` (including `/books/stream`, `/books/count`, and `/books/genres`) from `http://localhost:5173` to `http://localhost:8080`, avoiding CORS issues during local development.
+Each dev server automatically proxies `/books` (including `/books/stream`, `/books/count`, and `/books/genres`) to `http://localhost:8080`, avoiding CORS issues during local development.
 
 ---
 
@@ -126,4 +133,5 @@ Build the production frontend bundles:
 ```bash
 npm --prefix frontend run build
 npm --prefix frontend-reactive run build
+npm --prefix frontend-angular run build
 ```
